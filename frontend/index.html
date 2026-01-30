@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <title>Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 font-sans">
+
+  <div class="max-w-6xl mx-auto py-10 px-4">
+    <header class="mb-10">
+      <h1 class="text-3xl font-bold text-gray-800">Analytics Platform</h1>
+      <p class="text-gray-500 text-sm">Visualization of data in real time</p>
+    </header>
+
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8 flex flex-wrap gap-4 items-end">
+      <div class="flex-1 min-w-[200px]">
+        <label class="block text-xs font-semibold uppercase text-gray-400 mb-2">Parameter</label>
+        <select id="field" class="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg text-gray-700 outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="field1">Field 1</option>
+          <option value="field2">Field 2</option>
+          <option value="field3">Field 3</option>
+        </select>
+      </div>
+
+      <div class="flex-1 min-w-[150px]">
+        <label class="block text-xs font-semibold uppercase text-gray-400 mb-2">Start</label>
+        <input type="date" id="start" class="w-full bg-gray-50 border border-gray-200 p-2 rounded-lg text-gray-700 outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <div class="flex-1 min-w-[150px]">
+        <label class="block text-xs font-semibold uppercase text-gray-400 mb-2">End</label>
+        <input type="date" id="end" class="w-full bg-gray-50 border border-gray-200 p-2 rounded-lg text-gray-700 outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <button onclick="loadData()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-8 py-2.5 rounded-lg transition duration-200 shadow-md">
+        Analize
+      </button>
+    </div>
+
+    <div id="stats-container" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 hidden">
+      <div class="bg-white p-4 rounded-lg border border-gray-100 shadow-sm">
+        <p class="text-xs text-gray-400 uppercase">Average</p>
+        <p id="stat-avg" class="text-2xl font-bold text-blue-600">-</p>
+      </div>
+      <div class="bg-white p-4 rounded-lg border border-gray-100 shadow-sm">
+        <p class="text-xs text-gray-400 uppercase">Minimum</p>
+        <p id="stat-min" class="text-2xl font-bold text-gray-700">-</p>
+      </div>
+      <div class="bg-white p-4 rounded-lg border border-gray-100 shadow-sm">
+        <p class="text-xs text-gray-400 uppercase">Maximum</p>
+        <p id="stat-max" class="text-2xl font-bold text-gray-700">-</p>
+      </div>
+      <div class="bg-white p-4 rounded-lg border border-gray-100 shadow-sm">
+        <p class="text-xs text-gray-400 uppercase">reject</p>
+        <p id="stat-std" class="text-2xl font-bold text-purple-500">-</p>
+      </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <canvas id="chart" width="600" height="250"></canvas>
+    </div>
+  </div>
+
+  <script>
+    let chart;
+
+    async function loadData() {
+      const field = document.getElementById('field').value;
+      const start = document.getElementById('start').value;
+      const end = document.getElementById('end').value;
+
+      try {
+        const res = await fetch(`http://localhost:3000/api/measurements?field=${field}&start_date=${start}&end_date=${end}`);
+        const data = await res.json();
+
+        if (data.error) {
+          alert("data is not found");
+          return;
+        }
+
+        const metricsRes = await fetch(`http://localhost:3000/api/measurements/metrics?field=${field}`);
+        const metrics = await metricsRes.json();
+
+        updateStats(metrics);
+        updateChart(data, field);
+
+      } catch (err) {
+        console.error("loading error", err);
+      }
+    }
+
+    function updateStats(m) {
+      document.getElementById('stats-container').classList.remove('hidden');
+      document.getElementById('stat-avg').innerText = m.avg.toFixed(2);
+      document.getElementById('stat-min').innerText = m.min;
+      document.getElementById('stat-max').innerText = m.max;
+      document.getElementById('stat-std').innerText = m.stdDev.toFixed(2);
+    }
+
+    function updateChart(data, fieldName) {
+      const labels = data.map(d => new Date(d.timestamp).toLocaleDateString());
+      const values = data.map(d => d[fieldName]);
+
+      if (chart) chart.destroy();
+
+      const ctx = document.getElementById('chart').getContext('2d');
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `indicator: ${fieldName}`,
+            data: values,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            fill: true,
+            tension: 0.3,
+            borderWidth: 3,
+            pointRadius: 4,
+            pointBackgroundColor: '#2563eb'
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { grid: { color: '#f3f4f6' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
